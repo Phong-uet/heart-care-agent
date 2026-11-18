@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-
+from app.models.alert import AlertSeverity
 from app.models.hitl_approval import HITLRequestType, HITLStatus
 
 
@@ -58,3 +58,24 @@ class HITLOut(BaseModel):
     requested_by: str
     created_at: datetime
     reviewed_at: datetime | None = None
+
+class AlertOut(BaseModel):
+    id: uuid.UUID
+    patient_id: uuid.UUID
+    patient_name: str
+    severity: AlertSeverity
+    message: str
+    reading_id: uuid.UUID | None
+    systolic: int | None
+    diastolic: int | None
+    symptoms: list[str]
+    is_acknowledged: bool
+    acknowledged_at: datetime | None
+    created_at: datetime
+
+
+class AlertSummary(BaseModel):
+    emergency: int
+    urgent: int
+    warning: int
+    total: int

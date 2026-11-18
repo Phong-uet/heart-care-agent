@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query, status
@@ -6,14 +7,22 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_patient
 from app.db.session import get_db
+from app.models.bp_classification import BPClassification
 from app.models.bp_reading import BPReading
 from app.models.patient_profile import PatientProfile
-from app.schemas.reading import ReadingCreate, ReadingOut, TrendPoint
+from app.schemas.reading import (
+    AssessmentOut,
+    ReadingCreate,
+    ReadingOut,
+    ReadingResult,
+    TrendPoint,
+)
+from app.services.agent_service import assess_reading
 
 router = APIRouter(prefix="/readings", tags=["readings"])
 
 
-@router.post("", response_model=ReadingOut, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=ReadingResult, status_code=status.HTTP_201_CREATED)
 def create_reading(
     data: ReadingCreate,
     patient: PatientProfile = Depends(get_current_patient),
@@ -25,12 +34,20 @@ def create_reading(
         diastolic=data.diastolic,
         heart_rate=data.heart_rate,
         context=data.context,
+        symptoms=list(data.symptoms),
         measured_at=data.measured_at or datetime.now(timezone.utc),
     )
     db.add(reading)
+    db.flush()  # sinh reading.id để agent và các bảng liên quan tham chiếu
+
+    result = assess_reading(db, patient, reading)
     db.commit()
     db.refresh(reading)
-    return reading
+
+    return ReadingResult(
+        reading=ReadingOut.model_validate(reading),
+        assessment=AssessmentOut(**asdict(result)),
+    )
 
 
 @router.get("", response_model=list[ReadingOut])
@@ -67,7 +84,12 @@ def reading_trend(
             func.avg(BPReading.heart_rate),
             func.count(),
         )
-        .where(BPReading.patient_id == patient.id, BPReading.measured_at >= since)
+        .where(
+            BPReading.patient_id == patient.id,
+            BPReading.measured_at >= since,
+            # chỉ tính các phép đo hợp lệ (đã được phân loại)
+            BPReading.id.in_(select(BPClassification.reading_id)),
+        )
         .group_by(day)
         .order_by(day)
     )

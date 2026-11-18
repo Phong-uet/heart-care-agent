@@ -23,7 +23,12 @@ class BPReading(Base):
 
     # Bối cảnh đo: tư thế, có vận động trước đó, có nói chuyện khi đo...
     context: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
-
+    
+    # Mã triệu chứng bệnh nhân khai báo kèm phép đo, ví dụ ["chest_pain"]
+    symptoms: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list, server_default="[]"
+    )
+    
     measured_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, index=True
     )

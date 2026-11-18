@@ -1,7 +1,11 @@
 import uuid
 from datetime import date, datetime, timedelta, timezone
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.agent.rules import SymptomCode
+from app.models.bp_classification import ClassificationLevel
 
 
 class ReadingCreate(BaseModel):
@@ -10,6 +14,7 @@ class ReadingCreate(BaseModel):
     heart_rate: int = Field(ge=20, le=250)
     # Bối cảnh đo: posture, arm_at_heart_level, talked_during, rested_before_minutes...
     context: dict = Field(default_factory=dict)
+    symptoms: list[SymptomCode] = Field(default_factory=list, max_length=6)
     measured_at: datetime | None = None
 
     @field_validator("measured_at")
@@ -38,7 +43,23 @@ class ReadingOut(BaseModel):
     diastolic: int
     heart_rate: int
     context: dict
+    symptoms: list[str]
     measured_at: datetime
+
+
+class AssessmentOut(BaseModel):
+    outcome: Literal["classified", "recheck_required", "urgent", "emergency"]
+    classification: ClassificationLevel | None
+    is_emergency: bool
+    quality_flags: list[str]
+    guidance: list[str]
+    message: str
+    doctor_notified: bool
+
+
+class ReadingResult(BaseModel):
+    reading: ReadingOut
+    assessment: AssessmentOut
 
 
 class TrendPoint(BaseModel):

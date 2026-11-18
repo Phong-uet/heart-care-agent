@@ -26,8 +26,9 @@ class BPClassification(Base):
     reading_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("bp_readings.id"), unique=True, nullable=False
     )
-    threshold_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("thresholds.id"), nullable=False
+     # NULL = dùng ngưỡng mặc định vì bác sĩ chưa thiết lập ngưỡng cá nhân
+    threshold_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("thresholds.id"), nullable=True
     )
     level: Mapped[ClassificationLevel] = mapped_column(
         Enum(ClassificationLevel, name="classification_level"), nullable=False

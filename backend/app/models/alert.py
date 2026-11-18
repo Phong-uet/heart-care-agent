@@ -33,8 +33,12 @@ class Alert(Base):
     message: Mapped[str] = mapped_column(String(500), nullable=False)
 
     is_acknowledged: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    
     acknowledged_by_doctor_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
+    )
+    acknowledged_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow, nullable=False, index=True

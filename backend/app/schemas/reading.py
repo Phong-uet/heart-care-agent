@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.agent.rules import SymptomCode
 from app.models.bp_classification import ClassificationLevel
+from app.schemas.chat import CitationOut
 
 
 class ReadingCreate(BaseModel):
@@ -47,6 +48,11 @@ class ReadingOut(BaseModel):
     measured_at: datetime
 
 
+class AdviceOut(BaseModel):
+    text: str
+    citations: list[CitationOut]
+
+
 class AssessmentOut(BaseModel):
     outcome: Literal["classified", "recheck_required", "urgent", "emergency"]
     classification: ClassificationLevel | None
@@ -55,6 +61,7 @@ class AssessmentOut(BaseModel):
     guidance: list[str]
     message: str
     doctor_notified: bool
+    advice: AdviceOut | None = None
 
 
 class ReadingResult(BaseModel):

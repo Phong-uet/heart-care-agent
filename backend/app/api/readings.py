@@ -16,8 +16,12 @@ from app.schemas.reading import (
     ReadingOut,
     ReadingResult,
     TrendPoint,
+    AdviceOut
 )
 from app.services.agent_service import assess_reading
+from app.schemas.chat import CitationOut
+from app.services.advice_service import build_advice
+
 
 router = APIRouter(prefix="/readings", tags=["readings"])
 
@@ -44,10 +48,19 @@ def create_reading(
     db.commit()
     db.refresh(reading)
 
-    return ReadingResult(
-        reading=ReadingOut.model_validate(reading),
-        assessment=AssessmentOut(**asdict(result)),
-    )
+    # Dữ liệu đã được lưu xong; từ đây trở đi lỗi nào cũng không làm mất phép đo
+    reading_out = ReadingOut.model_validate(reading)
+    assessment = AssessmentOut(**asdict(result))
+
+    if result.outcome == "classified":
+        advice = build_advice(db, result.classification)
+        if advice:
+            assessment.advice = AdviceOut(
+                text=advice.text,
+                citations=[CitationOut(**asdict(c)) for c in advice.citations],
+            )
+
+    return ReadingResult(reading=reading_out, assessment=assessment)
 
 
 @router.get("", response_model=list[ReadingOut])

@@ -9,3 +9,4 @@ from app.models.alert import Alert, AlertSeverity  # noqa: F401
 from app.models.hitl_approval import HITLApproval, HITLRequestType, HITLStatus  # noqa: F401
 from app.models.reminder import Reminder, ReminderType  # noqa: F401
 from app.models.chat import ChatSession, ChatMessage, MessageRole  # noqa: F401
+from app.models.knowledge import KnowledgeDocument, KnowledgeChunk  # noqa: F401

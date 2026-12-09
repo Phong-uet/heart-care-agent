@@ -21,7 +21,8 @@ from app.schemas.reading import (
 from app.services.agent_service import assess_reading
 from app.schemas.chat import CitationOut
 from app.services.advice_service import build_advice
-
+from app.services.trend_service import check_trend
+from app.services.persistence_service import check_persistence
 
 router = APIRouter(prefix="/readings", tags=["readings"])
 
@@ -59,6 +60,9 @@ def create_reading(
                 text=advice.text,
                 citations=[CitationOut(**asdict(c)) for c in advice.citations],
             )
+        # Chạy sau cùng. Chỉ báo cho bác sĩ, không thay đổis gì trong phản hồi cho bệnh nhân
+        check_trend(db, patient, reading)
+        check_persistence(db, patient, reading)
 
     return ReadingResult(reading=reading_out, assessment=assessment)
 

@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.api.doctor import doctor_only, get_owned_patient
@@ -10,6 +10,7 @@ from app.db.session import get_db
 from app.models.medication import Medication
 from app.models.patient_profile import PatientProfile
 from app.models.user import User
+from app.models.reminder import Reminder
 from app.schemas.medication import (
     MedicationChange,
     MedicationCreate,
@@ -115,6 +116,13 @@ def change_medication(
         is_active=True,
     )
     db.add(new)
+    db.flush()  # để có new.id
+    # Lịch nhắc đang theo dõi bản cũ chuyển sang bản mới, nhắc thuốc không bị đứt
+    db.execute(
+        update(Reminder)
+        .where(Reminder.related_medication_id == old.id, Reminder.is_active.is_(True))
+        .values(related_medication_id=new.id)
+    )
     db.commit()
     db.refresh(new)
     return new
@@ -134,6 +142,12 @@ def discontinue_medication(
     med.is_active = False
     med.ended_at = datetime.now(timezone.utc)
     med.ended_reason = data.note
+    # Thuốc đã ngừng thì không nhắc uống nữa
+    db.execute(
+        update(Reminder)
+        .where(Reminder.related_medication_id == med.id, Reminder.is_active.is_(True))
+        .values(is_active=False)
+    )
     db.commit()
     db.refresh(med)
     return med

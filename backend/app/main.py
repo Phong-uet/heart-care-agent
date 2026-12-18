@@ -11,6 +11,7 @@ from app.api import (
     notifications,
     readings,
     reminders,
+    admin,
 )
 from app.scheduler import lifespan
 
@@ -25,6 +26,7 @@ app.include_router(medications.router)
 app.include_router(reminders.router)
 app.include_router(notifications.router)
 app.include_router(chat.router)
+app.include_router(admin.router)
 
 
 @app.get("/health")

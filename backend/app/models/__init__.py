@@ -11,3 +11,4 @@ from app.models.reminder import Reminder, ReminderType  # noqa: F401
 from app.models.chat import ChatSession, ChatMessage, MessageRole  # noqa: F401
 from app.models.knowledge import KnowledgeDocument, KnowledgeChunk  # noqa: F401
 from app.models.notification import Notification  # noqa: F401
+from app.models.audit_log import AuditLog  # noqa: F401

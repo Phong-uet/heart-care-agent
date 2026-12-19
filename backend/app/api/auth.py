@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from datetime import datetime, timezone
 
-from app.api.deps import get_current_user
+from app.api.deps import get_user_any_state
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.session import get_db
 from app.models.patient_profile import PatientProfile
@@ -49,14 +50,14 @@ def login(data: UserLogin, db: Session = Depends(get_db)):
 
 
 @router.get("/me", response_model=UserOut)
-def me(current_user: User = Depends(get_current_user)):
+def me(current_user: User = Depends(get_user_any_state)):
     return current_user
 
 
-@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/change-password", response_model=Token)
 def change_password(
     data: ChangePassword,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_user_any_state),
     db: Session = Depends(get_db),
 ):
     if not verify_password(data.current_password, current_user.hashed_password):
@@ -65,5 +66,9 @@ def change_password(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Mật khẩu mới phải khác mật khẩu cũ")
 
     current_user.hashed_password = hash_password(data.new_password)
+    current_user.must_change_password = False
+    current_user.password_changed_at = datetime.now(timezone.utc)
     db.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    # Token cũ đã hết hiệu lực; cấp ngay token mới để người dùng không phải đăng nhập lại
+    return Token(access_token=create_access_token(str(current_user.id), current_user.role.value))

@@ -1,12 +1,13 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, aliased
+from datetime import datetime, timezone
 
 from app.api.deps import require_role
 from app.api.doctor import severity_rank
-from app.core.security import hash_password
+from app.core.security import generate_temp_password, hash_password
 from app.db.session import get_db
 from app.models.alert import Alert
 from app.models.audit_log import AuditLog
@@ -19,6 +20,7 @@ from app.schemas.admin import (
     DoctorCreate,
     DoctorOut,
     UnroutedAlertOut,
+    PasswordResetOut,
 )
 from app.services.audit_service import record_audit
 
@@ -34,6 +36,7 @@ def _patient_out(profile: PatientProfile, user: User, doctor: User | None) -> Ad
         email=user.email,
         doctor_id=doctor.id if doctor else None,
         doctor_name=doctor.full_name if doctor else None,
+        user_id=user.id,
     )
 
 
@@ -53,6 +56,7 @@ def create_doctor(
         hashed_password=hash_password(data.password),
         full_name=data.full_name,
         role=UserRole.doctor,
+        must_change_password=True,
     )
     db.add(doctor)
     db.flush()
@@ -191,3 +195,31 @@ def audit_logs(
     return db.scalars(
         select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit).offset(offset)
     ).all()
+
+
+@router.post("/users/{user_id}/reset-password", response_model=PasswordResetOut)
+def reset_password(
+    user_id: uuid.UUID,
+    response: Response,
+    admin: User = Depends(admin_only),
+    db: Session = Depends(get_db),
+):
+    """Đặt mật khẩu tạm ngẫu nhiên. Mật khẩu tạm chỉ hiện ở response này, một lần duy nhất."""
+    user = db.get(User, user_id, with_for_update=True)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy tài khoản")
+    if user.role == UserRole.admin:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Không thể đặt lại mật khẩu tài khoản admin qua API. Dùng script trên máy chủ",
+        )
+
+    temporary = generate_temp_password()
+    user.hashed_password = hash_password(temporary)
+    user.must_change_password = True
+    user.password_changed_at = datetime.now(timezone.utc)  # vô hiệu hóa mọi token cũ
+    record_audit(db, admin, "reset_password", "user", user.id, {"role": user.role.value})
+    db.commit()
+
+    response.headers["Cache-Control"] = "no-store"
+    return PasswordResetOut(temporary_password=temporary)

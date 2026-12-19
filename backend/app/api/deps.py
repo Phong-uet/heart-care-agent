@@ -6,7 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.security import decode_access_token
+from app.core.security import decode_access_token, token_predates_password_change
 from app.db.session import get_db
 from app.models.patient_profile import PatientProfile
 from app.models.user import User, UserRole
@@ -14,10 +14,7 @@ from app.models.user import User, UserRole
 bearer_scheme = HTTPBearer()
 
 
-def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
-    db: Session = Depends(get_db),
-) -> User:
+def _load_user(credentials: HTTPAuthorizationCredentials, db: Session) -> User:
     try:
         payload = decode_access_token(credentials.credentials)
         user_id = uuid.UUID(payload["sub"])
@@ -32,6 +29,29 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Tài khoản không tồn tại",
+        )
+
+    if token_predates_password_change(payload.get("iat"), user.password_changed_at):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Phiên đăng nhập đã hết hiệu lực do mật khẩu đã thay đổi. Hãy đăng nhập lại",
+        )
+    return user
+
+
+def get_user_any_state(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    """Dùng cho các route được phép gọi cả khi đang bị bắt buộc đổi mật khẩu."""
+    return _load_user(credentials, db)
+
+
+def get_current_user(user: User = Depends(get_user_any_state)) -> User:
+    if user.must_change_password:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Bạn phải đổi mật khẩu trước khi tiếp tục",
         )
     return user
 

@@ -42,6 +42,7 @@ class AdminPatientOut(BaseModel):
     email: str
     doctor_id: uuid.UUID | None
     doctor_name: str | None
+    user_id: uuid.UUID
 
 
 class AssignDoctor(BaseModel):
@@ -66,3 +67,8 @@ class AuditLogOut(BaseModel):
     target_id: uuid.UUID
     details: dict
     created_at: datetime
+
+
+class PasswordResetOut(BaseModel):
+    temporary_password: str
+    must_change_password: bool = True

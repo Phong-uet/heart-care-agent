@@ -1,0 +1,37 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { useAuth } from './auth/AuthContext.jsx'
+import RequireRole, { HOME } from './auth/RequireRole.jsx'
+import ChangePassword from './pages/ChangePassword.jsx'
+import Login from './pages/Login.jsx'
+import Portal from './pages/Portal.jsx'
+
+function Root() {
+  const { user, loading } = useAuth()
+  if (loading) return <p className="center">Đang tải...</p>
+  if (!user) return <Navigate to="/login" replace />
+  if (user.must_change_password) return <Navigate to="/change-password" replace />
+  return <Navigate to={HOME[user.role]} replace />
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Root />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/change-password" element={<ChangePassword />} />
+      <Route
+        path="/patient/*"
+        element={<RequireRole role="patient"><Portal title="Cổng bệnh nhân" /></RequireRole>}
+      />
+      <Route
+        path="/doctor/*"
+        element={<RequireRole role="doctor"><Portal title="Cổng bác sĩ" /></RequireRole>}
+      />
+      <Route
+        path="/admin/*"
+        element={<RequireRole role="admin"><Portal title="Cổng quản trị" /></RequireRole>}
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}

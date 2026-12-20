@@ -46,3 +46,9 @@ def test_heading_marker_is_removed():
     assert "##" not in a.text
     assert "Vận động: Đi bộ đều đặn." in a.text
     assert a.grounded
+
+def test_heading_markers_are_removed_everywhere_including_escaped_ones():
+    a = compose_extractive([make(0.70, "Mở đầu. ## Tiêu đề: Nội dung. \\## Mục sau: Thêm ý.")])
+    assert "#" not in a.text
+    assert "\\" not in a.text
+    assert "Tiêu đề: Nội dung." in a.text

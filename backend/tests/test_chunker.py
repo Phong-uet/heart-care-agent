@@ -1,5 +1,5 @@
 from app.rag.chunker import chunk_text
-
+import re
 
 def test_empty_text_gives_no_chunks():
     assert chunk_text("") == []
@@ -33,3 +33,11 @@ def test_heading_stays_with_following_paragraph():
     chunks = chunk_text(text, max_chars=120)
     assert not any(c.rstrip().endswith("## Tiêu đề") for c in chunks)
     assert any("## Tiêu đề: Nội dung của mục." in c for c in chunks)
+
+def test_escaped_headings_behave_like_normal_ones():
+    text = "\\## Chế độ ăn\n\nÝ về ăn uống.\n\n\\## Vận động\n\nÝ về vận động."
+    chunks = chunk_text(text, max_chars=40)
+    assert not any("\\" in c for c in chunks)
+    assert any(c.startswith("## Chế độ ăn: Ý về ăn uống.") for c in chunks)
+    # không có đoạn nào kết thúc bằng một tiêu đề mồ côi
+    assert not any(re.search(r"#{1,6}\s+[^:]+$", c) for c in chunks)

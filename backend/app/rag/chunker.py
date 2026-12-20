@@ -5,6 +5,8 @@ import re
 MAX_CHARS = 300
 
 _HEADING = re.compile(r"#{1,6}\s")
+# Văn bản chép từ trình duyệt hoặc trình soạn thảo đôi khi có dạng "\## Tiêu đề"
+_ESCAPED_HEADING = re.compile(r"(?m)^[ \t]*\\(?=#)")
 
 
 def _split_long(paragraph: str, max_chars: int) -> list[str]:
@@ -32,6 +34,7 @@ def _split_long(paragraph: str, max_chars: int) -> list[str]:
 def chunk_text(text: str, max_chars: int = MAX_CHARS) -> list[str]:
     """Chia theo đoạn văn, gắn tiêu đề vào đoạn văn ngay sau nó,
     rồi gộp các đoạn ngắn liền nhau cho đến khi gần đủ max_chars."""
+    text = _ESCAPED_HEADING.sub("", text)
     raw = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
 
     paragraphs: list[str] = []

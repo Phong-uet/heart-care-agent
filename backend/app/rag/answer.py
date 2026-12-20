@@ -31,7 +31,8 @@ class RagAnswer:
 
 
 def _clean(content: str) -> str:
-    return re.sub(r"^#+\s*", "", content).strip()
+    """Bỏ dấu đề mục markdown ở đầu hoặc giữa đoạn (khi nhiều mục được gộp chung một đoạn)."""
+    return re.sub(r"(^|\s)\\?#{1,6}\s+", r"\1", content).strip()
 
 
 def compose_extractive(chunks: list[RetrievedChunk]) -> RagAnswer:

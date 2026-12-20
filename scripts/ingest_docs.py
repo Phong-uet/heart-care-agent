@@ -25,7 +25,7 @@ REQUIRED_KEYS = ("file", "title", "source_name")
 def read_file(path: Path) -> str:
     if path.suffix.lower() == ".pdf":
         reader = PdfReader(str(path))
-        text = "\n\n".join((page.extract_text() or "") for page in reader.pages)
+        text = path.read_text(encoding="utf-8-sig")
     else:
         text = path.read_text(encoding="utf-8")
     if not text.strip():
@@ -67,7 +67,7 @@ def run():
                 continue
 
             # Băm cả cấu hình xử lý: đổi cỡ đoạn hoặc mô hình embedding thì tự nạp lại
-            signature = f"v3|{EMBEDDING_MODEL}|{MAX_CHARS}|{entry['title']}|{text}"
+            signature = f"v4|{EMBEDDING_MODEL}|{MAX_CHARS}|{entry['title']}|{text}"
             content_hash = hashlib.sha256(signature.encode("utf-8")).hexdigest()
             document = db.scalar(
                 select(KnowledgeDocument).where(

@@ -48,6 +48,10 @@ class ReadingOut(BaseModel):
     measured_at: datetime
 
 
+class ReadingListItem(ReadingOut):
+    classification: ClassificationLevel | None = None
+
+
 class AdviceOut(BaseModel):
     text: str
     citations: list[CitationOut]

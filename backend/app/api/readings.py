@@ -16,13 +16,15 @@ from app.schemas.reading import (
     ReadingOut,
     ReadingResult,
     TrendPoint,
-    AdviceOut
+    AdviceOut,
+    ReadingListItem,
 )
 from app.services.agent_service import assess_reading
 from app.schemas.chat import CitationOut
 from app.services.advice_service import build_advice
 from app.services.trend_service import check_trend
 from app.services.persistence_service import check_persistence
+from app.core.config import settings
 
 router = APIRouter(prefix="/readings", tags=["readings"])
 
@@ -67,7 +69,7 @@ def create_reading(
     return ReadingResult(reading=reading_out, assessment=assessment)
 
 
-@router.get("", response_model=list[ReadingOut])
+@router.get("", response_model=list[ReadingListItem])
 def list_readings(
     start: datetime | None = None,
     end: datetime | None = None,
@@ -76,13 +78,22 @@ def list_readings(
     patient: PatientProfile = Depends(get_current_patient),
     db: Session = Depends(get_db),
 ):
-    stmt = select(BPReading).where(BPReading.patient_id == patient.id)
+    stmt = (
+        select(BPReading, BPClassification.level)
+        .outerjoin(BPClassification, BPClassification.reading_id == BPReading.id)
+        .where(BPReading.patient_id == patient.id)
+    )
     if start:
         stmt = stmt.where(BPReading.measured_at >= start)
     if end:
         stmt = stmt.where(BPReading.measured_at <= end)
     stmt = stmt.order_by(BPReading.measured_at.desc()).limit(limit).offset(offset)
-    return db.scalars(stmt).all()
+
+    rows = db.execute(stmt).all()
+    return [
+        ReadingListItem.model_validate(reading).model_copy(update={"classification": level})
+        for reading, level in rows
+    ]
 
 
 @router.get("/trend", response_model=list[TrendPoint])
@@ -92,7 +103,8 @@ def reading_trend(
     db: Session = Depends(get_db),
 ):
     since = datetime.now(timezone.utc) - timedelta(days=days)
-    day = func.date(BPReading.measured_at).label("day")
+    # Gom theo ngày theo múi giờ của dự án, không phải UTC
+    day = func.date(func.timezone(settings.REMINDER_TIMEZONE, BPReading.measured_at)).label("day")
     stmt = (
         select(
             day,

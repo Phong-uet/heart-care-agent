@@ -1,9 +1,12 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext.jsx'
 import RequireRole, { HOME } from './auth/RequireRole.jsx'
+import PatientLayout from './components/PatientLayout.jsx'
 import ChangePassword from './pages/ChangePassword.jsx'
 import Login from './pages/Login.jsx'
 import Portal from './pages/Portal.jsx'
+import History from './pages/patient/History.jsx'
+import NewReading from './pages/patient/NewReading.jsx'
 
 function Root() {
   const { user, loading } = useAuth()
@@ -19,10 +22,19 @@ export default function App() {
       <Route path="/" element={<Root />} />
       <Route path="/login" element={<Login />} />
       <Route path="/change-password" element={<ChangePassword />} />
+
       <Route
-        path="/patient/*"
-        element={<RequireRole role="patient"><Portal title="Cổng bệnh nhân" /></RequireRole>}
-      />
+        path="/patient"
+        element={
+          <RequireRole role="patient">
+            <PatientLayout />
+          </RequireRole>
+        }
+      >
+        <Route index element={<NewReading />} />
+        <Route path="history" element={<History />} />
+      </Route>
+
       <Route
         path="/doctor/*"
         element={<RequireRole role="doctor"><Portal title="Cổng bác sĩ" /></RequireRole>}

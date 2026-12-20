@@ -1,0 +1,34 @@
+export const LEVEL_LABELS = {
+  normal: 'Bình thường',
+  elevated: 'Hơi cao',
+  stage1: 'Tăng huyết áp độ 1',
+  stage2: 'Tăng huyết áp độ 2',
+  hypertensive_crisis: 'Cơn tăng huyết áp',
+}
+
+// Mã triệu chứng phải khớp với backend (SymptomCode)
+export const SYMPTOMS = [
+  { code: 'chest_pain', label: 'Đau ngực' },
+  { code: 'shortness_of_breath', label: 'Khó thở' },
+  { code: 'stroke_signs', label: 'Méo miệng, yếu hoặc liệt một bên, nói khó' },
+  { code: 'severe_headache', label: 'Đau đầu dữ dội' },
+  { code: 'vision_changes', label: 'Nhìn mờ hoặc thay đổi thị lực' },
+  { code: 'confusion', label: 'Lú lẫn' },
+]
+
+export const SYMPTOM_LABELS = Object.fromEntries(SYMPTOMS.map((s) => [s.code, s.label]))
+
+export function formatDateTime(iso) {
+  return new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
+}
+
+// 'YYYY-MM-DD' -> 'DD/MM'
+export function formatDay(isoDate) {
+  const [, month, day] = isoDate.split('-')
+  return `${day}/${month}`
+}
+
+// Chỉ cho phép liên kết http/https
+export function safeUrl(url) {
+  return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null
+}

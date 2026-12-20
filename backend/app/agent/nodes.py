@@ -28,6 +28,7 @@ def collect(state: BPAgentState) -> dict:
         "context": state.get("context") or {},
         "symptoms": sorted(set(state.get("symptoms") or [])),
         "recent_readings": state.get("recent_readings") or [],
+        "repeat_confirmed": bool(state.get("repeat_confirmed")),
     }
 
 
@@ -38,6 +39,7 @@ def validate_quality_node(state: BPAgentState) -> dict:
         state["diastolic"],
         state["recent_readings"],
         state["thresholds"],
+        repeat_confirmed=state["repeat_confirmed"],
     )
     return {
         "quality_flags": result.flags,

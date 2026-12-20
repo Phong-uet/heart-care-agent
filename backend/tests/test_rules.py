@@ -5,6 +5,7 @@ from app.agent.rules import (
     classify_bp,
     has_emergency_symptoms,
     validate_quality,
+    is_confirmed_by_repeat,
 )
 from app.models.bp_classification import ClassificationLevel as L
 
@@ -122,3 +123,42 @@ def test_non_numeric_rest_value_does_not_crash():
 )
 def test_emergency_symptoms(symptoms, level, expected):
     assert has_emergency_symptoms(symptoms, level) == expected
+
+def test_repeat_within_tolerance_confirms():
+    assert is_confirmed_by_repeat(118, 76, [(120, 78)])
+    assert is_confirmed_by_repeat(118, 76, [(128, 86)])  # đúng 10 mmHg
+    assert not is_confirmed_by_repeat(118, 76, [(129, 76)])  # tâm thu chênh 11
+    assert not is_confirmed_by_repeat(118, 76, [(118, 87)])  # tâm trương chênh 11
+    assert not is_confirmed_by_repeat(118, 76, [])
+
+
+def test_repeat_confirmation_only_removes_the_deviation_flag():
+    history = [(120, 78), (118, 76), (122, 80)]
+
+    r = validate_quality(GOOD_CONTEXT, 175, 100, history, DEFAULT, repeat_confirmed=True)
+    assert "abnormal_deviation_from_history" not in r.flags
+    assert not r.needs_recheck
+
+    bad_context = {**GOOD_CONTEXT, "talked_during": True}
+    r = validate_quality(bad_context, 175, 100, history, DEFAULT, repeat_confirmed=True)
+    assert "talked_during_measurement" in r.flags
+    assert r.needs_recheck
+
+def test_a_few_old_crisis_readings_do_not_make_a_normal_reading_look_abnormal():
+    # Trung bình là 153 nên 112 sẽ bị coi là lệch; trung vị là 125 nên không
+    history = [(125, 80)] * 6 + [(195, 125)] * 4
+    r = validate_quality(GOOD_CONTEXT, 112, 74, history, DEFAULT)
+    assert "abnormal_deviation_from_history" not in r.flags
+    assert not r.needs_recheck
+
+
+def test_history_dominated_by_high_readings_still_flags_a_normal_one():
+    # Giới hạn đã biết: nếu đa số lịch sử đều cao thì số đo bình thường vẫn bị nghi ngờ.
+    # Lối thoát là đo lặp để xác nhận (repeat_confirmed).
+    history = [(190, 125)] * 6 + [(120, 78)] * 4
+    r = validate_quality(GOOD_CONTEXT, 118, 76, history, DEFAULT)
+    assert "abnormal_deviation_from_history" in r.flags
+    assert r.needs_recheck
+
+    confirmed = validate_quality(GOOD_CONTEXT, 118, 76, history, DEFAULT, repeat_confirmed=True)
+    assert not confirmed.needs_recheck

@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from typing import Literal
 from app.models.bp_classification import ClassificationLevel
+from statistics import median
 
 # ---------------------------------------------------------------
 # Hằng số. TẤT CẢ các giá trị dưới đây cần bác sĩ cố vấn của nhóm
@@ -14,6 +15,19 @@ ELEVATED_SYSTOLIC = 120
 DEVIATION_LIMIT = 40
 MIN_HISTORY_FOR_DEVIATION = 3
 MIN_REST_MINUTES = 5
+
+# Hai lần đo gần nhau trong khung giờ này, chênh không quá ngưỡng, thì xác nhận lẫn nhau
+REPEAT_WINDOW_MINUTES = 60
+REPEAT_TOLERANCE = 10  # mmHg, áp dụng cho cả tâm thu và tâm trương
+
+
+def is_confirmed_by_repeat(
+    systolic: int, diastolic: int, earlier: list[tuple[int, int]]
+) -> bool:
+    return any(
+        abs(systolic - s) <= REPEAT_TOLERANCE and abs(diastolic - d) <= REPEAT_TOLERANCE
+        for s, d in earlier
+    )
 
 # Triệu chứng cần đi cấp cứu bất kể con số huyết áp
 ALWAYS_EMERGENCY_SYMPTOMS = {"chest_pain", "shortness_of_breath", "stroke_signs"}
@@ -37,7 +51,10 @@ RECHECK_GUIDANCE = {
     "talked_during_measurement": "Hãy giữ yên lặng, không nói chuyện trong lúc đo.",
     "arm_position_invalid": "Hãy đặt cánh tay ngang tầm tim, tựa trên bàn.",
     "posture_invalid": "Hãy ngồi thẳng lưng, hai chân chạm đất, không bắt chéo chân.",
-    "abnormal_deviation_from_history": "Số đo lệch nhiều so với các lần gần đây. Hãy kiểm tra lại cách đo rồi đo lại.",
+    "abnormal_deviation_from_history": (
+        "Số đo lệch nhiều so với các lần gần đây. Hãy kiểm tra lại cách đo rồi đo lại. "
+        "Nếu kết quả đo lại vẫn tương tự, hệ thống sẽ ghi nhận."
+    ),
 }
 
 
@@ -85,6 +102,7 @@ def validate_quality(
     diastolic: int,
     recent_readings: list[tuple[int, int]],
     t: ThresholdValues,
+    repeat_confirmed: bool = False,
 ) -> QualityResult:
     """Kiểm tra phép đo có đáng tin không. recent_readings là (tâm thu, tâm trương)
     của các lần đo hợp lệ gần nhất."""
@@ -105,9 +123,10 @@ def validate_quality(
     if posture is not None and posture != "sitting":
         flags.append("posture_invalid")
 
-    if len(recent_readings) >= MIN_HISTORY_FOR_DEVIATION:
-        mean_systolic = sum(r[0] for r in recent_readings) / len(recent_readings)
-        if abs(systolic - mean_systolic) >= DEVIATION_LIMIT:
+    if not repeat_confirmed and len(recent_readings) >= MIN_HISTORY_FOR_DEVIATION:
+        # Dùng trung vị: vài số đo rất cao hoặc rất thấp trong quá khứ không kéo lệch mốc so sánh
+        baseline = median([r[0] for r in recent_readings])
+        if abs(systolic - baseline) >= DEVIATION_LIMIT:
             flags.append("abnormal_deviation_from_history")
 
     # Quy tắc an toàn: chất lượng đo kém KHÔNG ĐƯỢC làm im lặng một số đo cao.

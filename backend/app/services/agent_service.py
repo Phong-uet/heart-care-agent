@@ -1,10 +1,11 @@
 from dataclasses import dataclass
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agent.graph import bp_graph
-from app.agent.rules import ThresholdValues
+from app.agent.rules import REPEAT_WINDOW_MINUTES, ThresholdValues, is_confirmed_by_repeat
 from app.models.alert import Alert, AlertSeverity
 from app.models.bp_classification import BPClassification, ClassificationLevel
 from app.models.bp_reading import BPReading
@@ -57,6 +58,19 @@ def _recent_valid_readings(db: Session, reading: BPReading) -> list[tuple[int, i
     return [(r[0], r[1]) for r in rows]
 
 
+def _recent_attempts(db: Session, reading: BPReading) -> list[tuple[int, int]]:
+    """Các lần đo của cùng bệnh nhân ngay trước lần này, KỂ CẢ lần chưa được phân loại."""
+    rows = db.execute(
+        select(BPReading.systolic, BPReading.diastolic).where(
+            BPReading.patient_id == reading.patient_id,
+            BPReading.id != reading.id,
+            BPReading.measured_at >= reading.measured_at - timedelta(minutes=REPEAT_WINDOW_MINUTES),
+            BPReading.measured_at <= reading.measured_at,
+        )
+    ).all()
+    return [(r[0], r[1]) for r in rows]
+
+
 def assess_reading(
     db: Session, patient: PatientProfile, reading: BPReading
 ) -> AssessmentResult:
@@ -74,6 +88,9 @@ def assess_reading(
             "symptoms": list(reading.symptoms or []),
             "thresholds": thresholds,
             "recent_readings": _recent_valid_readings(db, reading),
+            "repeat_confirmed": is_confirmed_by_repeat(
+                reading.systolic, reading.diastolic, _recent_attempts(db, reading)
+            ),
         }
     )
 

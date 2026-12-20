@@ -18,7 +18,7 @@ GOOD = {
 }
 
 
-def run(systolic, diastolic, context=None, symptoms=None, recent=None):
+def run(systolic, diastolic, context=None, symptoms=None, recent=None, repeat_confirmed=False):
     return bp_graph.invoke(
         {
             "systolic": systolic,
@@ -28,6 +28,7 @@ def run(systolic, diastolic, context=None, symptoms=None, recent=None):
             "symptoms": symptoms or [],
             "thresholds": T,
             "recent_readings": recent or [],
+            "repeat_confirmed": repeat_confirmed,
         }
     )
 
@@ -96,3 +97,14 @@ def test_empty_context_and_duplicate_symptoms_do_not_crash():
 
 def test_symptom_codes_match_rules():
     assert set(get_args(SymptomCode)) == ALWAYS_EMERGENCY_SYMPTOMS | CRISIS_SYMPTOMS
+
+def test_repeating_a_shifted_reading_confirms_it():
+    history = [(190, 125)] * 5
+
+    first = run(118, 76, recent=history)
+    assert first["outcome"] == "recheck_required"
+    assert "abnormal_deviation_from_history" in first["quality_flags"]
+
+    again = run(118, 76, recent=history, repeat_confirmed=True)
+    assert again["outcome"] == "classified"
+    assert again["classification"] == L.normal

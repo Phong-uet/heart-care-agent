@@ -13,6 +13,7 @@ class BPAgentState(TypedDict, total=False):
     symptoms: list[str]
     thresholds: ThresholdValues
     recent_readings: list[tuple[int, int]]
+    repeat_confirmed: bool
 
     # --- đầu ra ---
     quality_flags: list[str]

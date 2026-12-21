@@ -32,3 +32,18 @@ export function formatDay(isoDate) {
 export function safeUrl(url) {
   return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null
 }
+
+export const KIND_LABELS = {
+  measurement: 'Nhắc đo huyết áp',
+  medication: 'Nhắc uống thuốc',
+}
+
+export const CONFIRM_LABELS = {
+  measurement: 'Tôi đã đo',
+  medication: 'Tôi đã uống thuốc',
+}
+
+export const CONFIRM_DONE = {
+  measurement: 'Đã đo',
+  medication: 'Đã uống thuốc',
+}

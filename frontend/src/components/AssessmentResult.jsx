@@ -1,6 +1,7 @@
-import { LEVEL_LABELS, safeUrl } from '../lib/labels.js'
+import { LEVEL_LABELS } from '../lib/labels.js'
+import Citations from './Citations.jsx'
 
-function DoctorLine({ notified }) {
+export function DoctorLine({ notified }) {
   return (
     <p className="small">
       {notified
@@ -16,24 +17,7 @@ function Advice({ advice }) {
     <div className="advice">
       <h3>Lời khuyên tham khảo</h3>
       <p className="prewrap">{advice.text}</p>
-      <ul className="sources">
-        {advice.citations.map((c) => {
-          const url = safeUrl(c.source_url)
-          return (
-            <li key={c.index}>
-              [{c.index}]{' '}
-              {url ? (
-                <a href={url} target="_blank" rel="noopener noreferrer">
-                  {c.document_title}
-                </a>
-              ) : (
-                c.document_title
-              )}{' '}
-              — {c.source_name}
-            </li>
-          )
-        })}
-      </ul>
+      <Citations citations={advice.citations} />
     </div>
   )
 }

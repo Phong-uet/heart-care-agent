@@ -7,6 +7,9 @@ import Login from './pages/Login.jsx'
 import Portal from './pages/Portal.jsx'
 import History from './pages/patient/History.jsx'
 import NewReading from './pages/patient/NewReading.jsx'
+import Chat from './pages/patient/Chat.jsx'
+import Notifications from './pages/patient/Notifications.jsx'
+import Reminders from './pages/patient/Reminders.jsx'
 
 function Root() {
   const { user, loading } = useAuth()
@@ -33,6 +36,9 @@ export default function App() {
       >
         <Route index element={<NewReading />} />
         <Route path="history" element={<History />} />
+        <Route path="chat" element={<Chat />} />
+        <Route path="notifications" element={<Notifications />} />
+        <Route path="reminders" element={<Reminders />} />
       </Route>
 
       <Route

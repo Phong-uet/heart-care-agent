@@ -47,3 +47,29 @@ export const CONFIRM_DONE = {
   measurement: 'Đã đo',
   medication: 'Đã uống thuốc',
 }
+
+export const SEVERITY_LABELS = {
+  emergency: 'Cấp cứu',
+  urgent: 'Khẩn',
+  warning: 'Cần theo dõi',
+}
+
+// "3 phút trước", "2 giờ trước"...
+export function timeAgo(iso) {
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
+  if (minutes < 1) return 'vừa xong'
+  if (minutes < 60) return `${minutes} phút trước`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} giờ trước`
+  return `${Math.floor(hours / 24)} ngày trước`
+}
+
+// Bỏ dấu và hạ chữ thường để tìm kiếm tên tiếng Việt ("nguyen" khớp "Nguyễn")
+export function fold(text) {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+}

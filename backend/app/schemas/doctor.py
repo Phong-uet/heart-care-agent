@@ -4,6 +4,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.models.alert import AlertSeverity
 from app.models.hitl_approval import HITLRequestType, HITLStatus
+from app.models.bp_classification import ClassificationLevel    
 
 
 class PatientSummary(BaseModel):
@@ -13,6 +14,9 @@ class PatientSummary(BaseModel):
     latest_systolic: int | None = None
     latest_diastolic: int | None = None
     latest_measured_at: datetime | None = None
+    latest_classification: ClassificationLevel | None = None
+    pending_alerts: int = 0
+    top_alert_severity: AlertSeverity | None = None
 
 
 class ThresholdOut(BaseModel):

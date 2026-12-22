@@ -405,3 +405,87 @@ button.chip {
   flex-direction: row;
   align-items: flex-end;
 }
+
+/* ---------- Cổng bác sĩ ---------- */
+.badge-warn {
+  background: #e8710a;
+}
+.emergency-bar.strong {
+  background: #b3261e;
+  color: #fff;
+  font-weight: 600;
+}
+.emergency-bar.strong a {
+  color: #fff;
+  text-decoration: underline;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.card-stat {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border-left: 6px solid #7b8794;
+  background: #f4f6f8;
+}
+.stat-number {
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+.filters {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.alert-item {
+  padding: 12px 14px;
+  border: 1px solid #dde3ea;
+  border-left: 6px solid #7b8794;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sev-emergency {
+  border-left-color: #b3261e;
+  background: #fff6f5;
+}
+.sev-urgent {
+  border-left-color: #e8710a;
+  background: #fff9f2;
+}
+.sev-warning {
+  border-left-color: #d4a017;
+  background: #fffdf3;
+}
+.sev-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: #e4e9ee;
+}
+.sev-tag.sev-emergency {
+  background: #b3261e;
+  color: #fff;
+}
+.sev-tag.sev-urgent {
+  background: #e8710a;
+  color: #fff;
+}
+.sev-tag.sev-warning {
+  background: #f3d46b;
+  color: #5c4500;
+}
+tr.row-emergency td {
+  background: #fff6f5;
+}
+input[type='search'] {
+  padding: 9px 10px;
+  border: 1px solid #c4ccd4;
+  border-radius: 6px;
+  font-size: 1rem;
+}

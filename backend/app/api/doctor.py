@@ -14,6 +14,7 @@ from app.models.patient_profile import PatientProfile
 from app.models.threshold import Threshold
 from app.models.user import User, UserRole
 from app.models.alert import Alert, AlertSeverity
+from app.models.bp_classification import BPClassification
 from app.schemas.doctor import (
     HITLOut,
     PatientSummary,
@@ -24,6 +25,7 @@ from app.schemas.doctor import (
 )
 from app.schemas.reading import ReadingOut
 from app.services.threshold_service import get_active_threshold
+from app.services.doctor_dashboard import priority_rank, top_severity
 
 router = APIRouter(prefix="/doctor", tags=["doctor"])
 
@@ -50,27 +52,46 @@ def list_patients(
         select(PatientProfile, User)
         .join(User, User.id == PatientProfile.user_id)
         .where(PatientProfile.assigned_doctor_id == doctor.id)
-        .order_by(User.full_name)
     ).all()
+    patient_ids = [profile.id for profile, _ in rows]
+
+    # Số cảnh báo chưa xác nhận của từng bệnh nhân, chia theo mức độ
+    severities: dict[uuid.UUID, dict[AlertSeverity, int]] = {}
+    if patient_ids:
+        for patient_id, severity, count in db.execute(
+            select(Alert.patient_id, Alert.severity, func.count())
+            .where(Alert.patient_id.in_(patient_ids), Alert.is_acknowledged.is_(False))
+            .group_by(Alert.patient_id, Alert.severity)
+        ).all():
+            severities.setdefault(patient_id, {})[severity] = count
 
     result = []
     for profile, user in rows:
-        latest = db.scalar(
-            select(BPReading)
+        latest = db.execute(
+            select(BPReading, BPClassification.level)
+            .outerjoin(BPClassification, BPClassification.reading_id == BPReading.id)
             .where(BPReading.patient_id == profile.id)
             .order_by(BPReading.measured_at.desc())
             .limit(1)
-        )
+        ).first()
+        reading, level = latest if latest else (None, None)
+        counts = severities.get(profile.id, {})
+
         result.append(
             PatientSummary(
                 patient_id=profile.id,
                 full_name=user.full_name,
                 email=user.email,
-                latest_systolic=latest.systolic if latest else None,
-                latest_diastolic=latest.diastolic if latest else None,
-                latest_measured_at=latest.measured_at if latest else None,
+                latest_systolic=reading.systolic if reading else None,
+                latest_diastolic=reading.diastolic if reading else None,
+                latest_measured_at=reading.measured_at if reading else None,
+                latest_classification=level,
+                pending_alerts=sum(counts.values()),
+                top_alert_severity=top_severity(counts.keys()),
             )
         )
+
+    result.sort(key=lambda p: (priority_rank(p.top_alert_severity), p.full_name))
     return result
 
 

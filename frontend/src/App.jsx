@@ -8,8 +8,12 @@ import Portal from './pages/Portal.jsx'
 import History from './pages/patient/History.jsx'
 import NewReading from './pages/patient/NewReading.jsx'
 import Chat from './pages/patient/Chat.jsx'
-import Notifications from './pages/patient/Notifications.jsx'
+import Notifications from './pages/patient/Notifications.jsx' 
 import Reminders from './pages/patient/Reminders.jsx'
+import DoctorLayout from './components/DoctorLayout.jsx'
+import Alerts from './pages/doctor/Alerts.jsx'
+import PatientDetail from './pages/doctor/PatientDetail.jsx'
+import Patients from './pages/doctor/Patients.jsx'
 
 function Root() {
   const { user, loading } = useAuth()
@@ -42,9 +46,18 @@ export default function App() {
       </Route>
 
       <Route
-        path="/doctor/*"
-        element={<RequireRole role="doctor"><Portal title="Cổng bác sĩ" /></RequireRole>}
-      />
+        path="/doctor"
+        element={
+          <RequireRole role="doctor">
+            <DoctorLayout />
+          </RequireRole>
+        }
+      >
+        <Route index element={<Alerts />} />
+        <Route path="patients" element={<Patients />} />
+        <Route path="patients/:patientId" element={<PatientDetail />} />
+      </Route>  
+      
       <Route
         path="/admin/*"
         element={<RequireRole role="admin"><Portal title="Cổng quản trị" /></RequireRole>}

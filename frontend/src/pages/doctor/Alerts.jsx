@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { useOutletContext } from 'react-router-dom'
 import { api } from '../../api/client'
-import { SEVERITY_LABELS, SYMPTOM_LABELS, formatDateTime, timeAgo } from '../../lib/labels.js'
+import AlertItem from '../../components/AlertItem.jsx'
+import { SEVERITY_LABELS } from '../../lib/labels.js'
 
 const PAGE = 50
 const POLL_MS = 30000
@@ -20,44 +21,6 @@ function SummaryCards({ summary }) {
   )
 }
 
-function AlertItem({ alert, busy, onAcknowledge }) {
-  return (
-    <li className={`alert-item sev-${alert.severity}`}>
-      <div className="notification-head">
-        <span>
-          <span className={`sev-tag sev-${alert.severity}`}>{SEVERITY_LABELS[alert.severity]}</span>{' '}
-          <Link to={`/doctor/patients/${alert.patient_id}`}>
-            <strong>{alert.patient_name}</strong>
-          </Link>
-        </span>
-        <span className="small" title={formatDateTime(alert.created_at)}>
-          {timeAgo(alert.created_at)}
-        </span>
-      </div>
-
-      <p className="prewrap">{alert.message}</p>
-
-      {alert.systolic != null && (
-        <p className="small">
-          Số đo kích hoạt: <strong>{alert.systolic}/{alert.diastolic} mmHg</strong>
-          {alert.symptoms.length > 0 &&
-            ` · Triệu chứng: ${alert.symptoms.map((c) => SYMPTOM_LABELS[c] ?? c).join(', ')}`}
-        </p>
-      )}
-
-      <div className="actions">
-        {alert.is_acknowledged ? (
-          <span className="small">✓ Đã xác nhận lúc {formatDateTime(alert.acknowledged_at)}</span>
-        ) : (
-          <button type="button" disabled={busy} onClick={() => onAcknowledge(alert.id)}>
-            Xác nhận đã xem
-          </button>
-        )}
-        <Link to={`/doctor/patients/${alert.patient_id}`}>Xem bệnh nhân</Link>
-      </div>
-    </li>
-  )
-}
 
 export default function Alerts() {
   const { summary, refreshSummary } = useOutletContext()

@@ -73,3 +73,14 @@ export function fold(text) {
     .replace(/Đ/g, 'D')
     .toLowerCase()
 }
+
+
+export const QUALITY_FLAG_LABELS = {
+  insufficient_rest: 'Nghỉ chưa đủ',
+  recent_exercise: 'Vừa vận động',
+  recent_caffeine_or_smoking: 'Vừa dùng cà phê hoặc hút thuốc',
+  talked_during_measurement: 'Nói chuyện khi đo',
+  arm_position_invalid: 'Tay không ngang tầm tim',
+  posture_invalid: 'Tư thế chưa đúng',
+  abnormal_deviation_from_history: 'Lệch nhiều so với các lần gần đây',
+}

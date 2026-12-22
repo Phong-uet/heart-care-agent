@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 from typing import Literal
+from dataclasses import asdict
 
 from app.api.deps import require_role
 from app.db.session import get_db
@@ -15,17 +16,22 @@ from app.models.threshold import Threshold
 from app.models.user import User, UserRole
 from app.models.alert import Alert, AlertSeverity
 from app.models.bp_classification import BPClassification
+from app.models.measurement_quality_flag import MeasurementQualityFlag
 from app.schemas.doctor import (
     HITLOut,
     PatientSummary,
     ThresholdOut,
     ThresholdProposal,
     AlertOut,
-    AlertSummary
+    AlertSummary,
+    DoctorReadingItem,
+    EffectiveThresholdOut,
 )
-from app.schemas.reading import ReadingOut
+from app.schemas.reading import TrendPoint
 from app.services.threshold_service import get_active_threshold
 from app.services.doctor_dashboard import priority_rank, top_severity
+from app.services.agent_service import DEFAULT_THRESHOLDS
+from app.services.reading_stats import daily_trend
 
 router = APIRouter(prefix="/doctor", tags=["doctor"])
 
@@ -43,19 +49,10 @@ def get_owned_patient(patient_id: uuid.UUID, doctor: User, db: Session) -> Patie
     return patient
 
 
-@router.get("/patients", response_model=list[PatientSummary])
-def list_patients(
-    doctor: User = Depends(doctor_only),
-    db: Session = Depends(get_db),
-):
-    rows = db.execute(
-        select(PatientProfile, User)
-        .join(User, User.id == PatientProfile.user_id)
-        .where(PatientProfile.assigned_doctor_id == doctor.id)
-    ).all()
+def build_summaries(db: Session, rows) -> list[PatientSummary]:
+    """rows là danh sách (PatientProfile, User). Kết quả chưa sắp xếp."""
     patient_ids = [profile.id for profile, _ in rows]
 
-    # Số cảnh báo chưa xác nhận của từng bệnh nhân, chia theo mức độ
     severities: dict[uuid.UUID, dict[AlertSeverity, int]] = {}
     if patient_ids:
         for patient_id, severity, count in db.execute(
@@ -90,12 +87,36 @@ def list_patients(
                 top_alert_severity=top_severity(counts.keys()),
             )
         )
+    return result
 
+
+@router.get("/patients", response_model=list[PatientSummary])
+def list_patients(
+    doctor: User = Depends(doctor_only),
+    db: Session = Depends(get_db),
+):
+    rows = db.execute(
+        select(PatientProfile, User)
+        .join(User, User.id == PatientProfile.user_id)
+        .where(PatientProfile.assigned_doctor_id == doctor.id)
+    ).all()
+    result = build_summaries(db, rows)
     result.sort(key=lambda p: (priority_rank(p.top_alert_severity), p.full_name))
     return result
 
 
-@router.get("/patients/{patient_id}/readings", response_model=list[ReadingOut])
+@router.get("/patients/{patient_id}", response_model=PatientSummary)
+def patient_summary(
+    patient_id: uuid.UUID,
+    doctor: User = Depends(doctor_only),
+    db: Session = Depends(get_db),
+):
+    patient = get_owned_patient(patient_id, doctor, db)
+    user = db.get(User, patient.user_id)
+    return build_summaries(db, [(patient, user)])[0]
+
+
+@router.get("/patients/{patient_id}/readings", response_model=list[DoctorReadingItem])
 def patient_readings(
     patient_id: uuid.UUID,
     start: datetime | None = None,
@@ -106,29 +127,67 @@ def patient_readings(
     db: Session = Depends(get_db),
 ):
     patient = get_owned_patient(patient_id, doctor, db)
-    stmt = select(BPReading).where(BPReading.patient_id == patient.id)
+    stmt = (
+        select(BPReading, BPClassification.level)
+        .outerjoin(BPClassification, BPClassification.reading_id == BPReading.id)
+        .where(BPReading.patient_id == patient.id)
+    )
     if start:
         stmt = stmt.where(BPReading.measured_at >= start)
     if end:
         stmt = stmt.where(BPReading.measured_at <= end)
-    stmt = stmt.order_by(BPReading.measured_at.desc()).limit(limit).offset(offset)
-    return db.scalars(stmt).all()
+    rows = db.execute(
+        stmt.order_by(BPReading.measured_at.desc()).limit(limit).offset(offset)
+    ).all()
+
+    flags: dict[uuid.UUID, list[str]] = {}
+    reading_ids = [reading.id for reading, _ in rows]
+    if reading_ids:
+        for reading_id, code in db.execute(
+            select(MeasurementQualityFlag.reading_id, MeasurementQualityFlag.flag_code).where(
+                MeasurementQualityFlag.reading_id.in_(reading_ids)
+            )
+        ).all():
+            flags.setdefault(reading_id, []).append(code)
+
+    return [
+        DoctorReadingItem.model_validate(reading).model_copy(
+            update={"classification": level, "quality_flags": flags.get(reading.id, [])}
+        )
+        for reading, level in rows
+    ]
 
 
-@router.get("/patients/{patient_id}/threshold", response_model=ThresholdOut)
+@router.get("/patients/{patient_id}/trend", response_model=list[TrendPoint])
+def patient_trend(
+    patient_id: uuid.UUID,
+    days: int = Query(30, ge=1, le=90),
+    doctor: User = Depends(doctor_only),
+    db: Session = Depends(get_db),
+):
+    patient = get_owned_patient(patient_id, doctor, db)
+    return daily_trend(db, patient.id, days)
+
+
+_THRESHOLD_FIELDS = tuple(asdict(DEFAULT_THRESHOLDS))
+
+@router.get("/patients/{patient_id}/threshold", response_model=EffectiveThresholdOut)
 def patient_threshold(
     patient_id: uuid.UUID,
     doctor: User = Depends(doctor_only),
     db: Session = Depends(get_db),
 ):
+    """Ngưỡng ĐANG THẬT SỰ áp dụng. Chưa có ngưỡng cá nhân thì agent dùng ngưỡng mặc định."""
     patient = get_owned_patient(patient_id, doctor, db)
     threshold = get_active_threshold(db, patient.id)
     if threshold is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Bệnh nhân chưa có ngưỡng nào đang áp dụng",
-        )
-    return threshold
+        return EffectiveThresholdOut(is_default=True, **asdict(DEFAULT_THRESHOLDS))
+    return EffectiveThresholdOut(
+        is_default=False,
+        set_by_doctor_id=threshold.set_by_doctor_id,
+        created_at=threshold.created_at,
+        **{name: getattr(threshold, name) for name in _THRESHOLD_FIELDS},
+    )
 
 
 @router.post(
@@ -310,6 +369,7 @@ def list_alerts(
         "pending", alias="status"
     ),
     severity: AlertSeverity | None = None,
+    patient_id: uuid.UUID | None = None,
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     doctor: User = Depends(doctor_only),
@@ -328,6 +388,8 @@ def list_alerts(
         stmt = stmt.where(Alert.is_acknowledged.is_(True))
     if severity:
         stmt = stmt.where(Alert.severity == severity)
+    if patient_id:
+        stmt = stmt.where(Alert.patient_id == patient_id)
 
     stmt = stmt.order_by(severity_rank, Alert.created_at.desc()).limit(limit).offset(offset)
     rows = db.execute(stmt).all()

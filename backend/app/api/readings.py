@@ -24,6 +24,7 @@ from app.schemas.chat import CitationOut
 from app.services.advice_service import build_advice
 from app.services.trend_service import check_trend
 from app.services.persistence_service import check_persistence
+from app.services.reading_stats import daily_trend  
 from app.core.config import settings
 
 router = APIRouter(prefix="/readings", tags=["readings"])
@@ -102,34 +103,4 @@ def reading_trend(
     patient: PatientProfile = Depends(get_current_patient),
     db: Session = Depends(get_db),
 ):
-    since = datetime.now(timezone.utc) - timedelta(days=days)
-    # Gom theo ngày theo múi giờ của dự án, không phải UTC
-    day = func.date(func.timezone(settings.REMINDER_TIMEZONE, BPReading.measured_at)).label("day")
-    stmt = (
-        select(
-            day,
-            func.avg(BPReading.systolic),
-            func.avg(BPReading.diastolic),
-            func.avg(BPReading.heart_rate),
-            func.count(),
-        )
-        .where(
-            BPReading.patient_id == patient.id,
-            BPReading.measured_at >= since,
-            # chỉ tính các phép đo hợp lệ (đã được phân loại)
-            BPReading.id.in_(select(BPClassification.reading_id)),
-        )
-        .group_by(day)
-        .order_by(day)
-    )
-    rows = db.execute(stmt).all()
-    return [
-        TrendPoint(
-            day=r[0],
-            avg_systolic=round(float(r[1]), 1),
-            avg_diastolic=round(float(r[2]), 1),
-            avg_heart_rate=round(float(r[3]), 1),
-            count=r[4],
-        )
-        for r in rows
-    ]
+    return daily_trend(db, patient.id, days)

@@ -18,3 +18,12 @@ def test_patients_sort_by_priority_then_name():
     patients = [("An", None), ("Bình", S.warning), ("Chi", S.emergency), ("Dũng", S.emergency)]
     ordered = sorted(patients, key=lambda p: (priority_rank(p[1]), p[0]))
     assert [name for name, _ in ordered] == ["Chi", "Dũng", "Bình", "An"]
+
+
+def test_effective_threshold_schema_covers_all_threshold_values():
+    from dataclasses import asdict
+
+    from app.schemas.doctor import EffectiveThresholdOut
+    from app.services.agent_service import DEFAULT_THRESHOLDS
+
+    assert set(asdict(DEFAULT_THRESHOLDS)) <= set(EffectiveThresholdOut.model_fields)

@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.models.alert import AlertSeverity
 from app.models.hitl_approval import HITLRequestType, HITLStatus
 from app.models.bp_classification import ClassificationLevel    
+from app.schemas.reading import ReadingListItem
 
 
 class PatientSummary(BaseModel):
@@ -83,3 +84,21 @@ class AlertSummary(BaseModel):
     urgent: int
     warning: int
     total: int
+
+
+class DoctorReadingItem(ReadingListItem):
+    quality_flags: list[str] = Field(default_factory=list)
+
+
+class EffectiveThresholdOut(BaseModel):
+    """Ngưỡng đang thật sự được áp dụng (mặc định nếu chưa có ngưỡng cá nhân)."""
+
+    is_default: bool
+    stage1_systolic: int
+    stage1_diastolic: int
+    stage2_systolic: int
+    stage2_diastolic: int
+    emergency_systolic: int
+    emergency_diastolic: int
+    set_by_doctor_id: uuid.UUID | None = None
+    created_at: datetime | None = None

@@ -5,10 +5,12 @@ import AlertItem from '../../components/AlertItem.jsx'
 import { LEVEL_LABELS, SEVERITY_LABELS, timeAgo } from '../../lib/labels.js'
 import ReadingsTab from './ReadingsTab.jsx'
 import ThresholdTab from './ThresholdTab.jsx'
+import MedicationsTab from './MedicationsTab.jsx'
 
 const TABS = [
   { id: 'readings', label: 'Số đo' },
   { id: 'thresholds', label: 'Ngưỡng' },
+  { id: 'medications', label: 'Thuốc và nhắc nhở' },
 ]
 const POLL_MS = 30000
 
@@ -134,6 +136,7 @@ export default function PatientDetail() {
 
       {tab === 'readings' && <ReadingsTab patientId={patientId} />}
       {tab === 'thresholds' && <ThresholdTab patientId={patientId} />}
+      {tab === 'medications' && <MedicationsTab patientId={patientId} />}
     </div>
   )
 }

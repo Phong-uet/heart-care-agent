@@ -84,3 +84,8 @@ export const QUALITY_FLAG_LABELS = {
   posture_invalid: 'Tư thế chưa đúng',
   abnormal_deviation_from_history: 'Lệch nhiều so với các lần gần đây',
 }
+
+
+export function formatDate(iso) {
+  return new Date(iso).toLocaleDateString('vi-VN')
+}
